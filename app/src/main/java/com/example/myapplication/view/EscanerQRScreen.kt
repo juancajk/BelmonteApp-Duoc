@@ -1,86 +1,126 @@
 package com.example.myapplication.view
 
-import android.content.Intent
-import androidx.compose.ui.unit.sp
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
+import com.example.myapplication.viewmodel.QrViewModel
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+
+
 import com.example.myapplication.ui.theme.AzulMarinoPrimary
+import com.example.myapplication.ui.theme.DoradoPrimary
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EscanerQRScreen(navController: NavController) {
+fun EscanerQRScreen(
+    navController: NavController,
+    qrViewModel: QrViewModel = viewModel()
+) {
     val context = LocalContext.current
+    val contenidoQR by qrViewModel.contenidoQR.collectAsStateWithLifecycle()
 
+    val opciones = remember {
+        GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+    }
 
-    val scanLauncher = rememberLauncherForActivityResult(
-        contract = ScanContract(),
-        onResult = { result ->
-            if (result.contents != null) {
-                val urlEscaneada = result.contents
+    val scanner = remember(context, opciones) {
+        GmsBarcodeScanning.getClient(context, opciones)
+    }
 
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(urlEscaneada))
-                context.startActivity(intent)
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Escanear Código QR", color = Color.White, fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = AzulMarinoPrimary)
+            )
+        },
+        containerColor = Color(0xFFF9F8F6)
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.QrCodeScanner,
+                contentDescription = "Icono QR",
+                modifier = Modifier.size(120.dp),
+                tint = AzulMarinoPrimary
+            )
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            Button(
+                onClick = {
+                    scanner.startScan()
+                        .addOnSuccessListener { barcode ->
+                            val contenido = barcode.rawValue.orEmpty()
+                            qrViewModel.guardarQR(contenido)
+                            Toast.makeText(context, "Escaneo exitoso", Toast.LENGTH_SHORT).show()
+                        }
+                        .addOnCanceledListener {
+
+                        }
+                        .addOnFailureListener { error ->
+                            Toast.makeText(context, "Error: ${error.message}", Toast.LENGTH_LONG).show()
+                        }
+                },
+                modifier = Modifier.fillMaxWidth().height(55.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = DoradoPrimary),
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Text("ABRIR CÁMARA", color = Color.White, fontWeight = FontWeight.Bold)
             }
-        }
-    )
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = "Validación por Código QR",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = AzulMarinoPrimary
-        )
+            Spacer(modifier = Modifier.height(24.dp))
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = "Apunta la cámara de tu dispositivo hacia el código QR para abrir el enlace corporativo.",
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(48.dp))
-
-        Button(
-            onClick = {
-                val options = ScanOptions().apply {
-                    setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                    setPrompt("Enfoca el código QR dentro del recuadro")
-                    setBeepEnabled(true)
-                    setOrientationLocked(false)
+            if (contenidoQR.isNotEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Resultado del Código:", fontWeight = FontWeight.Bold, color = AzulMarinoPrimary)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(contenidoQR, color = Color.DarkGray)
+                    }
                 }
-                scanLauncher.launch(options)
-            },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AzulMarinoPrimary)
-        ) {
-            Text("Abrir Escáner", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
+            } else {
+                Text(
+                    text = "Todavía no se ha escaneado ningún código",
+                    color = Color.Gray,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
 
-        Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.weight(1f))
 
-        OutlinedButton(
-            onClick = { navController.popBackStack() },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-        ) {
-            Text("Volver")
+            TextButton(onClick = { navController.popBackStack() }) {
+                Text("Volver", color = AzulMarinoPrimary)
+            }
         }
     }
 }

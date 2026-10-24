@@ -11,6 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "com.example.myapplication"
+
         minSdk = 36
         targetSdk = 36
         versionCode = 1
@@ -70,24 +71,24 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-    // Navegación e Iconos
+
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.9.5")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
 
-    // Retrofit (Capa de Red)
+
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
 
-    // Room (Base de Datos Local)
+
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
 
-    // GPS y Corrutinas
+
     implementation("com.google.android.gms:play-services-location:21.2.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 
-    // Escáner QR (ZXing)
-    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }
