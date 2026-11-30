@@ -17,7 +17,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-
 class ConductorViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: ViajeRepository
@@ -54,14 +53,13 @@ class ConductorViewModel(application: Application) : AndroidViewModel(applicatio
         cargarDatosIniciales()
         iniciarGps()
     }
+
     private fun cargarDatosIniciales() {
         viewModelScope.launch {
             _isLoading.value = true
             try {
-
                 val apiExitosa = repository.sincronizarDesdeApi()
                 _conectadoApi.value = apiExitosa
-
 
                 if (!apiExitosa) {
                     repository.cargarDatosFicticios()
@@ -75,6 +73,7 @@ class ConductorViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
     }
+
     fun sincronizarConApi() {
         viewModelScope.launch {
             try {
@@ -91,18 +90,17 @@ class ConductorViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
     }
+
     private fun iniciarGps() {
         if (!locationHelper.tienePermisoUbicacion()) {
             _gpsActivo.value = false
             return
         }
 
-
         locationHelper.obtenerUltimaUbicacion { location ->
             _ubicacionConductor.value = location
             _gpsActivo.value = location != null
         }
-
 
         jobGps = viewModelScope.launch {
             locationHelper.obtenerUbicacionEnTiempoReal(intervaloMs = 15_000L)
@@ -151,7 +149,7 @@ class ConductorViewModel(application: Application) : AndroidViewModel(applicatio
             "Pendiente" -> "Asignado"
             "Asignado" -> "En Curso"
             "En Curso" -> "Finalizado"
-            else -> return // Finalizado no avanza
+            else -> return
         }
 
         viewModelScope.launch {
@@ -185,24 +183,31 @@ class ConductorViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
     }
+
     fun limpiarMensaje() {
         _mensaje.value = null
     }
+
     fun actualizarViajeModificado(viaje: ViajeEntity) {
         viewModelScope.launch {
             try {
-                repository.actualizarViaje(viaje)
-                _mensaje.value = "Viaje modificado correctamente"
+                val apiOk = repository.actualizarViaje(viaje)
+                _conectadoApi.value = apiOk
+                val sufijo = if (apiOk) " (sincronizado)" else " (solo local)"
+                _mensaje.value = "Viaje modificado correctamente$sufijo"
             } catch (e: Exception) {
                 _mensaje.value = "Error al modificar: ${e.localizedMessage}"
             }
         }
     }
+
     fun eliminarViajeLocal(viaje: ViajeEntity) {
         viewModelScope.launch {
             try {
-                repository.eliminarViaje(viaje)
-                _mensaje.value = "Viaje eliminado"
+                val apiOk = repository.eliminarViaje(viaje)
+                _conectadoApi.value = apiOk
+                val sufijo = if (apiOk) " (sincronizado)" else " (solo local)"
+                _mensaje.value = "Viaje eliminado$sufijo"
             } catch (e: Exception) {
                 _mensaje.value = "Error al eliminar: ${e.localizedMessage}"
             }

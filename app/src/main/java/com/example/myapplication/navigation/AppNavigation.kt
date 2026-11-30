@@ -105,6 +105,16 @@ fun AppNavigation() {
             )
         }
 
+        composable(Routes.MAPA_VIAJE) { backStackEntry ->
+            val id = backStackEntry.arguments?.getString("id") ?: ""
+            val conductorViewModel: ConductorViewModel = viewModel()
+            com.example.myapplication.view.MapaViajeScreen(
+                viajeId = id,
+                viewModel = conductorViewModel,
+                navController = navController
+            )
+        }
+
         composable(Routes.LOGIN) {
             LoginScreen(
                 onLoginSuccess = {

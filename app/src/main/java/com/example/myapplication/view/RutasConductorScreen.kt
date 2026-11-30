@@ -553,6 +553,17 @@ fun TarjetaViaje(
                 ) {
                     Text("Eliminar", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
+
+                OutlinedButton(
+                    onClick = { navController.navigate("mapa_viaje/${viaje.id}") },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AzulMarinoPrimary),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text("Mapa", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+
             }
         }
     }

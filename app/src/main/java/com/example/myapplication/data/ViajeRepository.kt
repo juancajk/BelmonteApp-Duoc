@@ -1,10 +1,14 @@
 package com.example.myapplication.data
 
+import com.example.myapplication.network.RetrofitClient
+import com.example.myapplication.network.TrasladoDto
 import kotlinx.coroutines.flow.Flow
 
 class ViajeRepository(
     private val viajeDao: ViajeDao
 ) {
+    private val api = RetrofitClient.apiService
+
     fun obtenerTodosLosViajes(): Flow<List<ViajeEntity>> =
         viajeDao.obtenerTodosLosViajes()
 
@@ -21,28 +25,105 @@ class ViajeRepository(
         viajeDao.obtenerViajePorId(id)
 
     suspend fun insertarViaje(viaje: ViajeEntity) {
-        viajeDao.insertarViaje(viaje)
+        try {
+            val dto = TrasladoDto(
+                id = null,
+                nombrePasajero = viaje.nombrePasajero,
+                fecha = viaje.fecha,
+                hora = viaje.hora,
+                direccionOrigen = viaje.direccionOrigen,
+                direccionDestino = viaje.direccionDestino,
+                latitudOrigen = viaje.latitudOrigen,
+                longitudOrigen = viaje.longitudOrigen,
+                latitudDestino = viaje.latitudDestino,
+                longitudDestino = viaje.longitudDestino,
+                numeroVuelo = viaje.numeroVuelo,
+                estado = viaje.estado
+            )
+            val guardado = api.crearTraslado(dto)
+            viajeDao.insertarViaje(viaje.copy(id = (guardado.id ?: viaje.id).toString()))
+        } catch (e: Exception) {
+            viajeDao.insertarViaje(viaje)
+        }
     }
 
     suspend fun insertarViajes(viajes: List<ViajeEntity>) =
         viajeDao.insertarViajes(viajes)
 
-    suspend fun actualizarViaje(viaje: ViajeEntity) =
+    suspend fun actualizarViaje(viaje: ViajeEntity): Boolean {
         viajeDao.actualizarViaje(viaje)
+        val idNumerico = viaje.id.toLongOrNull() ?: return false
+        return try {
+            val dto = TrasladoDto(
+                id = idNumerico,
+                nombrePasajero = viaje.nombrePasajero,
+                fecha = viaje.fecha,
+                hora = viaje.hora,
+                direccionOrigen = viaje.direccionOrigen,
+                direccionDestino = viaje.direccionDestino,
+                latitudOrigen = viaje.latitudOrigen,
+                longitudOrigen = viaje.longitudOrigen,
+                latitudDestino = viaje.latitudDestino,
+                longitudDestino = viaje.longitudDestino,
+                numeroVuelo = viaje.numeroVuelo,
+                estado = viaje.estado
+            )
+            api.actualizarTraslado(idNumerico, dto).isSuccessful
+        } catch (e: Exception) {
+            false
+        }
+    }
 
-    suspend fun eliminarViaje(viaje: ViajeEntity) =
+    suspend fun eliminarViaje(viaje: ViajeEntity): Boolean {
         viajeDao.eliminarViaje(viaje)
+        val idNumerico = viaje.id.toLongOrNull() ?: return false
+        return try {
+            api.eliminarTraslado(idNumerico).isSuccessful
+        } catch (e: Exception) {
+            false
+        }
+    }
 
     suspend fun actualizarEstado(viajeId: String, nuevoEstado: String): Boolean {
         viajeDao.actualizarEstado(viajeId, nuevoEstado)
-        return true
+        val idNumerico = viajeId.toLongOrNull() ?: return false
+        return try {
+            api.actualizarEstadoTraslado(idNumerico, nuevoEstado).isSuccessful
+        } catch (e: Exception) {
+            false
+        }
     }
 
     suspend fun asignarViaje(viajeId: String) =
         viajeDao.asignarViaje(viajeId)
 
     suspend fun sincronizarDesdeApi(): Boolean {
-        return false
+        return try {
+            val remotos = api.obtenerTraslados()
+            if (remotos.isNotEmpty()) {
+                val entidades = remotos.map { dto ->
+                    ViajeEntity(
+                        id = (dto.id ?: 0L).toString(),
+                        nombrePasajero = dto.nombrePasajero,
+                        fecha = dto.fecha,
+                        hora = dto.hora,
+                        direccionOrigen = dto.direccionOrigen,
+                        direccionDestino = dto.direccionDestino,
+                        latitudOrigen = dto.latitudOrigen,
+                        longitudOrigen = dto.longitudOrigen,
+                        latitudDestino = dto.latitudDestino,
+                        longitudDestino = dto.longitudDestino,
+                        numeroVuelo = dto.numeroVuelo,
+                        estado = dto.estado
+                    )
+                }
+                viajeDao.eliminarTodos()
+                viajeDao.insertarViajes(entidades)
+            }
+            true
+        } catch (e: Exception) {
+            false
+        }
     }
 
     suspend fun eliminarTodos() =

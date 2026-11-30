@@ -10,6 +10,8 @@ object Routes {
     val HOME = "home"
     val LOGIN = "login"
     val EDITAR_VIAJE = "editar_viaje/{id}"
-
     val ESCANER_QR = "escaner_qr"
+
+    val MAPA_VIAJE = "mapa_viaje/{id}"
+
 }
