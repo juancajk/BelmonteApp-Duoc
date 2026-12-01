@@ -6,24 +6,27 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.myapplication.view.AdministradorScreen
+import com.example.myapplication.view.EditarViajeScreen
 import com.example.myapplication.view.EscanerQRScreen
 import com.example.myapplication.view.HomeScreen
 import com.example.myapplication.view.LoginAdministradorScreen
 import com.example.myapplication.view.LoginConductorScreen
 import com.example.myapplication.view.LoginScreen
+import com.example.myapplication.view.MapaViajeScreen
 import com.example.myapplication.view.OnboardingScreen
 import com.example.myapplication.view.RutasConductorScreen
 import com.example.myapplication.view.SeleccionRolScreen
 import com.example.myapplication.view.SolicitudScreen
 import com.example.myapplication.view.SplashScreen
+import com.example.myapplication.viewmodel.AdministradorViewModel
 import com.example.myapplication.viewmodel.ConductorViewModel
 import com.example.myapplication.viewmodel.SolicitudViewModel
-import com.example.myapplication.viewmodel.AdministradorViewModel
 
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
     val solicitudViewModel: SolicitudViewModel = viewModel()
+    val conductorViewModel: ConductorViewModel = viewModel()
 
     NavHost(
         navController = navController,
@@ -91,14 +94,12 @@ fun AppNavigation() {
         }
 
         composable(Routes.RUTAS_CONDUCTOR) {
-            val conductorViewModel: ConductorViewModel = viewModel()
             RutasConductorScreen(viewModel = conductorViewModel, navController = navController)
         }
 
         composable(Routes.EDITAR_VIAJE) { backStackEntry ->
             val id = backStackEntry.arguments?.getString("id") ?: ""
-            val conductorViewModel: ConductorViewModel = viewModel()
-            com.example.myapplication.view.EditarViajeScreen(
+            EditarViajeScreen(
                 viajeId = id,
                 viewModel = conductorViewModel,
                 navController = navController
@@ -107,8 +108,7 @@ fun AppNavigation() {
 
         composable(Routes.MAPA_VIAJE) { backStackEntry ->
             val id = backStackEntry.arguments?.getString("id") ?: ""
-            val conductorViewModel: ConductorViewModel = viewModel()
-            com.example.myapplication.view.MapaViajeScreen(
+            MapaViajeScreen(
                 viajeId = id,
                 viewModel = conductorViewModel,
                 navController = navController

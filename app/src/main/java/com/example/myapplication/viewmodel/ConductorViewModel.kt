@@ -12,10 +12,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class ConductorViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -104,6 +102,9 @@ class ConductorViewModel(application: Application) : AndroidViewModel(applicatio
 
         jobGps = viewModelScope.launch {
             locationHelper.obtenerUbicacionEnTiempoReal(intervaloMs = 15_000L)
+                .catch {
+                    _gpsActivo.value = false
+                }
                 .collect { location ->
                     _ubicacionConductor.value = location
                     _gpsActivo.value = true
@@ -128,7 +129,6 @@ class ConductorViewModel(application: Application) : AndroidViewModel(applicatio
     private fun observarViajes() {
         jobObservarViajes?.cancel()
         jobObservarViajes = viewModelScope.launch {
-            val fechaHoy = SimpleDateFormat("d/M/yyyy", Locale.getDefault()).format(Date())
             val flow = when (_filtroActual.value) {
                 "Todos" -> repository.obtenerTodosLosViajes()
                 else -> repository.obtenerViajesPorEstado(_filtroActual.value)

@@ -1,5 +1,6 @@
 package com.example.myapplication.view
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -34,7 +35,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.QrCodeScanner // Import para el botón QR
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
@@ -54,7 +55,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton // Import necesario para los botones Modificar/Eliminar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.myapplication.data.ViajeEntity
+import com.example.myapplication.navigation.Routes
 import com.example.myapplication.ui.theme.AzulMarinoPrimary
 import com.example.myapplication.ui.theme.AzulMarinoVariant
 import com.example.myapplication.ui.theme.DoradoDark
@@ -92,7 +93,6 @@ fun RutasConductorScreen(viewModel: ConductorViewModel, navController: NavContro
     val isLoading by viewModel.isLoading.collectAsState()
     val mensaje by viewModel.mensaje.collectAsState()
     val gpsActivo by viewModel.gpsActivo.collectAsState()
-    val ubicacion by viewModel.ubicacionConductor.collectAsState()
     val conectadoApi by viewModel.conectadoApi.collectAsState()
     val context = LocalContext.current
 
@@ -156,9 +156,8 @@ fun RutasConductorScreen(viewModel: ConductorViewModel, navController: NavContro
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             Column(horizontalAlignment = Alignment.End) {
-
                 FloatingActionButton(
-                    onClick = { navController.navigate("escaner_qr") },
+                    onClick = { navController.navigate(Routes.ESCANER_QR) },
                     containerColor = Color.Black,
                     contentColor = DoradoPrimary,
                     modifier = Modifier.padding(bottom = 16.dp)
@@ -195,7 +194,6 @@ fun RutasConductorScreen(viewModel: ConductorViewModel, navController: NavContro
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-
                 FiltrosEstado(
                     filtroActual = filtroActual,
                     onFiltroSeleccionado = { viewModel.cambiarFiltro(it) }
@@ -227,7 +225,12 @@ fun RutasConductorScreen(viewModel: ConductorViewModel, navController: NavContro
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            top = 8.dp,
+                            end = 16.dp,
+                            bottom = 148.dp
+                        ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(viajes, key = { it.id }) { viaje ->
@@ -395,15 +398,17 @@ fun TarjetaViaje(
             }
 
             viaje.numeroVuelo?.let { vuelo ->
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Flight, contentDescription = null, tint = DoradoDark, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Vuelo: $vuelo",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (vuelo.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Flight, contentDescription = null, tint = DoradoDark, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Vuelo: $vuelo",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
@@ -469,11 +474,9 @@ fun TarjetaViaje(
                     ) {
                         Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Navegar")
+                        Text("Navegar", maxLines = 1)
                     }
-                }
 
-                if (viaje.estado != "Finalizado") {
                     Button(
                         onClick = onAvanzarEstado,
                         modifier = Modifier.weight(1f),
@@ -494,7 +497,7 @@ fun TarjetaViaje(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(textoBoton)
+                        Text(textoBoton, maxLines = 1)
                     }
                 } else {
                     Surface(
@@ -524,7 +527,6 @@ fun TarjetaViaje(
                 }
             }
 
-
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -532,13 +534,13 @@ fun TarjetaViaje(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
             ) {
                 OutlinedButton(
-                    onClick = { navController.navigate("editar_viaje/${viaje.id}") },
+                    onClick = { navController.navigate(Routes.editarViaje(viaje.id)) },
                     shape = CircleShape,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = DoradoDark),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text("Modificar", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Modificar", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
 
                 Button(
@@ -548,38 +550,48 @@ fun TarjetaViaje(
                         containerColor = Color(0xFFFFEBEE),
                         contentColor = Color(0xFFD32F2F)
                     ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text("Eliminar", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Eliminar", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
 
                 OutlinedButton(
-                    onClick = { navController.navigate("mapa_viaje/${viaje.id}") },
+                    onClick = { navController.navigate(Routes.mapaViaje(viaje.id)) },
                     shape = CircleShape,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = AzulMarinoPrimary),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text("Mapa", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Mapa", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
-
             }
         }
     }
 }
 
 fun abrirNavegacion(context: Context, viaje: ViajeEntity) {
-    val origen = if (viaje.latitudOrigen != 0.0) "${viaje.latitudOrigen},${viaje.longitudOrigen}" else Uri.encode(viaje.direccionOrigen)
-    val destino = if (viaje.latitudDestino != 0.0) "${viaje.latitudDestino},${viaje.longitudDestino}" else Uri.encode(viaje.direccionDestino)
-
-    val uriMaps = Uri.parse("https://www.google.com/maps/dir/?api=1&origin=$origen&destination=$destino&travelmode=driving")
-    val mapIntent = Intent(Intent.ACTION_VIEW, uriMaps)
-    mapIntent.setPackage("com.google.android.apps.maps")
-
-    if (mapIntent.resolveActivity(context.packageManager) != null) {
-        context.startActivity(mapIntent)
+    val origen = if (viaje.latitudOrigen != 0.0) {
+        "${viaje.latitudOrigen},${viaje.longitudOrigen}"
     } else {
+        Uri.encode(viaje.direccionOrigen)
+    }
+    val destino = if (viaje.latitudDestino != 0.0) {
+        "${viaje.latitudDestino},${viaje.longitudDestino}"
+    } else {
+        Uri.encode(viaje.direccionDestino)
+    }
+
+    val uriMaps = Uri.parse(
+        "https://www.google.com/maps/dir/?api=1&origin=$origen&destination=$destino&travelmode=driving"
+    )
+    val mapIntent = Intent(Intent.ACTION_VIEW, uriMaps).apply {
+        setPackage("com.google.android.apps.maps")
+    }
+
+    try {
+        context.startActivity(mapIntent)
+    } catch (_: ActivityNotFoundException) {
         try {
             val uriWaze = if (viaje.latitudDestino != 0.0) {
                 "waze://?ll=${viaje.latitudDestino},${viaje.longitudDestino}&navigate=yes"
@@ -587,10 +599,13 @@ fun abrirNavegacion(context: Context, viaje: ViajeEntity) {
                 "waze://?q=${Uri.encode(viaje.direccionDestino)}&navigate=yes"
             }
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uriWaze)))
-        } catch (e: Exception) {
-            Toast.makeText(context, "No se encontró app de navegación. Abriendo navegador.", Toast.LENGTH_SHORT).show()
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(
+                context,
+                "No se encontró app de navegación. Abriendo navegador.",
+                Toast.LENGTH_SHORT
+            ).show()
             context.startActivity(Intent(Intent.ACTION_VIEW, uriMaps))
         }
     }
-
 }

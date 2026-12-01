@@ -1,16 +1,41 @@
 package com.example.myapplication.view
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AirplanemodeActive
-import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,7 +62,22 @@ fun AdministradorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Panel Administrador", color = Color.White, fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        "Panel Administrador",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver",
+                            tint = Color.White
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = AzulMarinoPrimary)
             )
         },
@@ -63,7 +103,7 @@ fun AdministradorScreen(
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    items(viajesPendientes) { viaje ->
+                    items(viajesPendientes, key = { it.id }) { viaje ->
                         SolicitudAdminCard(
                             viaje = viaje,
                             onAsignarClick = { viewModel.asignarConductor(viaje) },
@@ -105,7 +145,7 @@ fun SolicitudAdminCard(
                     color = Color(0xFFFFF3E0)
                 ) {
                     Text(
-                        text = "PENDIENTE",
+                        text = viaje.estado.uppercase(),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         color = Color(0xFFE65100),
                         style = MaterialTheme.typography.labelSmall,
@@ -114,13 +154,16 @@ fun SolicitudAdminCard(
                 }
             }
 
-            Divider(modifier = Modifier.padding(vertical = 12.dp), color = Color.LightGray.copy(alpha = 0.5f))
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 12.dp),
+                color = Color.LightGray.copy(alpha = 0.5f)
+            )
 
             DetalleViajeRow(icono = Icons.Default.Person, texto = viaje.nombrePasajero, destacado = true)
             Spacer(modifier = Modifier.height(8.dp))
             DetalleViajeRow(icono = Icons.Default.LocationOn, texto = "Origen: ${viaje.direccionOrigen}")
             Spacer(modifier = Modifier.height(4.dp))
-            DetalleViajeRow(icono = Icons.Default.ArrowForward, texto = "Destino: ${viaje.direccionDestino}")
+            DetalleViajeRow(icono = Icons.AutoMirrored.Filled.ArrowForward, texto = "Destino: ${viaje.direccionDestino}")
             Spacer(modifier = Modifier.height(8.dp))
             DetalleViajeRow(icono = Icons.Default.CalendarToday, texto = "${viaje.fecha} - ${viaje.hora} hrs")
 
@@ -137,7 +180,9 @@ fun SolicitudAdminCard(
             ) {
                 OutlinedButton(
                     onClick = onRechazarClick,
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD32F2F))
                 ) {
@@ -146,7 +191,9 @@ fun SolicitudAdminCard(
 
                 Button(
                     onClick = onAsignarClick,
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = DoradoPrimary),
                     shape = RoundedCornerShape(8.dp)
                 ) {

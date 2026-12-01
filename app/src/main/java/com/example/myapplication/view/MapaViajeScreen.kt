@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.example.myapplication.R
 import com.example.myapplication.data.ViajeEntity
+import com.example.myapplication.model.Ubicacion
 import com.example.myapplication.ui.theme.AzulMarinoPrimary
 import com.example.myapplication.ui.theme.DoradoPrimary
 import com.example.myapplication.viewmodel.ConductorViewModel
@@ -56,18 +58,11 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.utils.BitmapUtils
-
-private data class PuntoMapa(
-    val id: Int,
-    val titulo: String,
-    val descripcion: String,
-    val latitud: Double,
-    val longitud: Double
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,6 +72,7 @@ fun MapaViajeScreen(
     navController: NavController
 ) {
     val viajes by viewModel.viajes.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
     val viaje = viajes.find { it.id == viajeId }
 
     Scaffold(
@@ -118,13 +114,18 @@ fun MapaViajeScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (viaje == null) {
-                CircularProgressIndicator(
+            when {
+                viaje != null -> MapaViajeContenido(viaje = viaje)
+                isLoading -> CircularProgressIndicator(
                     color = DoradoPrimary,
                     modifier = Modifier.align(Alignment.Center)
                 )
-            } else {
-                MapaViajeContenido(viaje = viaje)
+                else -> Text(
+                    text = "No se encontró el traslado seleccionado",
+                    color = AzulMarinoPrimary,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.align(Alignment.Center)
+                )
             }
         }
     }
@@ -134,25 +135,25 @@ fun MapaViajeScreen(
 private fun MapaViajeContenido(viaje: ViajeEntity) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var puntoSeleccionado by remember { mutableStateOf<PuntoMapa?>(null) }
+    var puntoSeleccionado by remember { mutableStateOf<Ubicacion?>(null) }
 
     val latOrigen = if (viaje.latitudOrigen != 0.0) viaje.latitudOrigen else -33.3930
     val lngOrigen = if (viaje.longitudOrigen != 0.0) viaje.longitudOrigen else -70.7858
     val latDestino = if (viaje.latitudDestino != 0.0) viaje.latitudDestino else -33.4172
     val lngDestino = if (viaje.longitudDestino != 0.0) viaje.longitudDestino else -70.6067
 
-    val puntos = remember(viaje.id) {
+    val puntos = remember(viaje) {
         listOf(
-            PuntoMapa(
+            Ubicacion(
                 id = 1,
-                titulo = "Origen — ${viaje.nombrePasajero}",
+                nombre = "Origen — ${viaje.nombrePasajero}",
                 descripcion = "${viaje.direccionOrigen}\nFecha: ${viaje.fecha} ${viaje.hora}",
                 latitud = latOrigen,
                 longitud = lngOrigen
             ),
-            PuntoMapa(
+            Ubicacion(
                 id = 2,
-                titulo = "Destino — ${viaje.estado}",
+                nombre = "Destino — ${viaje.estado}",
                 descripcion = viaje.direccionDestino,
                 latitud = latDestino,
                 longitud = lngDestino
@@ -160,6 +161,7 @@ private fun MapaViajeContenido(viaje: ViajeEntity) {
         )
     }
 
+    val puntosActuales by rememberUpdatedState(puntos)
     val geoJsonPuntos = remember(puntos) { generarGeoJsonPuntos(puntos) }
     val geoJsonRuta = remember(puntos) { generarGeoJsonRutaViaje(puntos) }
 
@@ -185,72 +187,108 @@ private fun MapaViajeContenido(viaje: ViajeEntity) {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onPause()
             mapView.onStop()
             mapView.onDestroy()
         }
     }
 
-    LaunchedEffect(viaje.id) {
+
+    LaunchedEffect(mapView) {
         mapView.getMapAsync { map ->
-            map.cameraPosition = CameraPosition.Builder()
-                .target(LatLng(centroLat, centroLng))
-                .zoom(11.0)
-                .build()
-
-            if (latOrigen != latDestino || lngOrigen != lngDestino) {
-                val bounds = LatLngBounds.Builder()
-                    .include(LatLng(latOrigen, lngOrigen))
-                    .include(LatLng(latDestino, lngDestino))
-                    .build()
-
-                mapView.post {
-                    map.moveCamera(
-                        CameraUpdateFactory.newLatLngBounds(bounds, 120, 160, 120, 320)
-                    )
-                }
-            }
-
-            map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) { style ->
-                val drawable = ResourcesCompat.getDrawable(
-                    context.resources,
-                    R.drawable.ic_marcador,
-                    null
-                )
-                drawable?.let { d ->
-                    BitmapUtils.getBitmapFromDrawable(d)?.let { bmp ->
-                        style.addImage("marcador-belmonte", bmp)
-                    }
-                }
-
-                style.addSource(GeoJsonSource("source-ruta", geoJsonRuta))
-                style.addSource(GeoJsonSource("source-puntos", geoJsonPuntos))
-
-                style.addLayer(
-                    LineLayer("ruta-belmonte", "source-ruta").withProperties(
-                        PropertyFactory.lineColor("#1E3A8A"),
-                        PropertyFactory.lineWidth(5f)
-                    )
-                )
-
-                style.addLayer(
-                    SymbolLayer("marcadores-belmonte", "source-puntos").withProperties(
-                        PropertyFactory.iconImage("marcador-belmonte"),
-                        PropertyFactory.iconAllowOverlap(true),
-                        PropertyFactory.iconIgnorePlacement(true)
-                    )
-                )
-            }
-
             map.addOnMapClickListener { latLng ->
                 val screenPoint = map.projection.toScreenLocation(latLng)
                 val features = map.queryRenderedFeatures(screenPoint, "marcadores-belmonte")
                 val feature = features.firstOrNull()
                 if (feature != null && feature.hasProperty("id")) {
                     val id = feature.getNumberProperty("id").toInt()
-                    puntoSeleccionado = puntos.find { it.id == id }
+                    puntoSeleccionado = puntosActuales.find { it.id == id }
                     true
                 } else {
                     false
+                }
+            }
+        }
+    }
+
+    // Carga el estilo inicial o actualiza las fuentes GeoJSON si cambia el viaje
+    LaunchedEffect(viaje) {
+        mapView.getMapAsync { map ->
+            val ajustarCamara = {
+                if (latOrigen != latDestino || lngOrigen != lngDestino) {
+                    val bounds = LatLngBounds.Builder()
+                        .include(LatLng(latOrigen, lngOrigen))
+                        .include(LatLng(latDestino, lngDestino))
+                        .build()
+
+                    mapView.post {
+                        if (mapView.width > 260 && mapView.height > 500) {
+                            map.moveCamera(
+                                CameraUpdateFactory.newLatLngBounds(bounds, 120, 160, 120, 320)
+                            )
+                        }
+                    }
+                } else {
+                    map.cameraPosition = CameraPosition.Builder()
+                        .target(LatLng(centroLat, centroLng))
+                        .zoom(13.0)
+                        .build()
+                }
+            }
+
+            val estiloActual = map.style
+            if (estiloActual != null && estiloActual.isFullyLoaded) {
+                estiloActual.getSourceAs<GeoJsonSource>("source-ruta")?.setGeoJson(geoJsonRuta)
+                estiloActual.getSourceAs<GeoJsonSource>("source-puntos")?.setGeoJson(geoJsonPuntos)
+                ajustarCamara()
+            } else {
+                map.cameraPosition = CameraPosition.Builder()
+                    .target(LatLng(centroLat, centroLng))
+                    .zoom(11.0)
+                    .build()
+
+                map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) { style ->
+                    val drawable = ResourcesCompat.getDrawable(
+                        context.resources,
+                        R.drawable.ic_marcador,
+                        null
+                    )
+                    drawable?.let { d ->
+                        BitmapUtils.getBitmapFromDrawable(d)?.let { bmp ->
+                            style.addImage("marcador-belmonte", bmp)
+                        }
+                    }
+
+                    if (style.getSource("source-ruta") == null) {
+                        style.addSource(GeoJsonSource("source-ruta", geoJsonRuta))
+                    }
+                    if (style.getSource("source-puntos") == null) {
+                        style.addSource(GeoJsonSource("source-puntos", geoJsonPuntos))
+                    }
+
+                    if (style.getLayer("ruta-belmonte") == null) {
+                        style.addLayer(
+                            LineLayer("ruta-belmonte", "source-ruta").withProperties(
+                                PropertyFactory.lineColor("#1E3A8A"),
+                                PropertyFactory.lineWidth(5f),
+                                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+                            )
+                        )
+                    }
+
+                    if (style.getLayer("marcadores-belmonte") == null) {
+                        style.addLayer(
+                            SymbolLayer("marcadores-belmonte", "source-puntos").withProperties(
+                                PropertyFactory.iconImage("marcador-belmonte"),
+                                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                                PropertyFactory.iconAllowOverlap(true),
+                                PropertyFactory.iconIgnorePlacement(true)
+                            )
+                        )
+                    }
+
+                    ajustarCamara()
                 }
             }
         }
@@ -291,7 +329,7 @@ private fun MapaViajeContenido(viaje: ViajeEntity) {
     puntoSeleccionado?.let { punto ->
         AlertDialog(
             onDismissRequest = { puntoSeleccionado = null },
-            title = { Text(punto.titulo) },
+            title = { Text(punto.nombre) },
             text = { Text(punto.descripcion) },
             confirmButton = {
                 TextButton(onClick = { puntoSeleccionado = null }) {
@@ -302,7 +340,7 @@ private fun MapaViajeContenido(viaje: ViajeEntity) {
     }
 }
 
-private fun generarGeoJsonPuntos(puntos: List<PuntoMapa>): String {
+private fun generarGeoJsonPuntos(puntos: List<Ubicacion>): String {
     val features = JSONArray()
     puntos.forEach { punto ->
         val coordenadas = JSONArray()
@@ -315,7 +353,7 @@ private fun generarGeoJsonPuntos(puntos: List<PuntoMapa>): String {
 
         val properties = JSONObject()
             .put("id", punto.id)
-            .put("titulo", punto.titulo)
+            .put("nombre", punto.nombre)
             .put("descripcion", punto.descripcion)
 
         features.put(
@@ -331,7 +369,7 @@ private fun generarGeoJsonPuntos(puntos: List<PuntoMapa>): String {
         .toString()
 }
 
-private fun generarGeoJsonRutaViaje(puntos: List<PuntoMapa>): String {
+private fun generarGeoJsonRutaViaje(puntos: List<Ubicacion>): String {
     val coordenadas = JSONArray()
     puntos.forEach { punto ->
         coordenadas.put(
